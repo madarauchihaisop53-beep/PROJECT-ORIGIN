@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using ProjectOrigin.Input;
 using ProjectOrigin.Interaction;
@@ -12,6 +13,8 @@ namespace ProjectOrigin.Bootstrap
     public sealed class WorldBootstrap : MonoBehaviour
     {
         private static bool _created;
+        private readonly Dictionary<Color32, Material> _sharedMaterials = new Dictionary<Color32, Material>();
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void CreateRuntime()
         {
@@ -20,6 +23,16 @@ namespace ProjectOrigin.Bootstrap
             var root = new GameObject("PROJECT ORIGIN Runtime");
             DontDestroyOnLoad(root);
             root.AddComponent<WorldBootstrap>().Build();
+        }
+
+        private void OnDestroy()
+        {
+            _created = false;
+            foreach (var material in _sharedMaterials.Values)
+            {
+                if (material != null) Destroy(material);
+            }
+            _sharedMaterials.Clear();
         }
 
         private void Build()
@@ -32,7 +45,9 @@ namespace ProjectOrigin.Bootstrap
             RenderSettings.fogColor = new Color(.45f, .57f, .61f);
             RenderSettings.ambientLight = new Color(.42f, .46f, .48f);
 
-            var light = new GameObject("Late afternoon sun").AddComponent<Light>();
+            var lightObject = new GameObject("Late afternoon sun");
+            lightObject.transform.SetParent(transform, false);
+            var light = lightObject.AddComponent<Light>();
             light.type = LightType.Directional;
             light.intensity = 1.15f;
             light.transform.rotation = Quaternion.Euler(42f, -28f, 0f);
@@ -52,6 +67,7 @@ namespace ProjectOrigin.Bootstrap
             }
 
             var player = new GameObject("Player - Wayfinder");
+            player.transform.SetParent(transform, false);
             player.transform.position = new Vector3(0, .1f, -3f);
             var capsule = player.AddComponent<CharacterController>();
             capsule.height = 1.8f; capsule.radius = .34f; capsule.center = new Vector3(0, .9f, 0); capsule.stepOffset = .3f;
@@ -63,6 +79,7 @@ namespace ProjectOrigin.Bootstrap
             var scanner = player.AddComponent<InteractionScanner>();
 
             var cameraObject = new GameObject("Third Person Camera");
+            cameraObject.transform.SetParent(transform, false);
             cameraObject.tag = "MainCamera";
             cameraObject.AddComponent<AudioListener>();
             var camera = cameraObject.AddComponent<Camera>();
@@ -80,32 +97,49 @@ namespace ProjectOrigin.Bootstrap
             gameObject.AddComponent<PerformanceMonitor>();
         }
 
-        private static void CreateRidge(Vector3 position, Vector3 scale, Color color)
+        private void CreateRidge(Vector3 position, Vector3 scale, Color color)
         {
             var ridge = Primitive(PrimitiveType.Cube, "Layered ridge placeholder", position, scale, color);
             ridge.transform.rotation = Quaternion.Euler(0, 17f, 7f);
             ridge.isStatic = true;
         }
 
-        private static void CreateMarker(Vector3 position, string id, string title)
+        private void CreateMarker(Vector3 position, string id, string title)
         {
             var marker = Primitive(PrimitiveType.Cylinder, "Resonance marker - " + title, position, new Vector3(.48f, .95f, .48f), new Color(.18f, .68f, .66f));
             var glow = marker.AddComponent<Light>(); glow.type = LightType.Point; glow.range = 5f; glow.intensity = 1.25f; glow.color = new Color(.26f, .9f, .83f);
             var behaviour = marker.AddComponent<ResonanceMarker>(); behaviour.Configure(id, title);
         }
 
-        private static GameObject Primitive(PrimitiveType type, string name, Vector3 position, Vector3 scale, Color color)
+        private GameObject Primitive(PrimitiveType type, string name, Vector3 position, Vector3 scale, Color color)
         {
             var obj = GameObject.CreatePrimitive(type);
-            obj.name = name; obj.transform.position = position; obj.transform.localScale = scale;
-            // Match the active pipeline: a package being installed does not mean URP is assigned.
+            obj.name = name;
+            obj.transform.SetParent(transform, true);
+            obj.transform.position = position;
+            obj.transform.localScale = scale;
+            obj.GetComponent<Renderer>().sharedMaterial = GetSharedMaterial(color);
+            return obj;
+        }
+
+        private Material GetSharedMaterial(Color color)
+        {
+            var key = (Color32)color;
+            if (_sharedMaterials.TryGetValue(key, out var existing)) return existing;
+
+            // Match the active pipeline: package installation alone does not activate URP.
             var shaderName = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null
                 ? "Universal Render Pipeline/Lit"
                 : "Standard";
             var shader = Shader.Find(shaderName) ?? Shader.Find("Standard");
-            var material = new Material(shader) { color = color };
-            obj.GetComponent<Renderer>().sharedMaterial = material;
-            return obj;
+            if (shader == null)
+            {
+                Debug.LogError("PROJECT ORIGIN could not find a supported material shader.");
+                return null;
+            }
+            var material = new Material(shader) { name = "Runtime Greybox " + key, color = color };
+            _sharedMaterials.Add(key, material);
+            return material;
         }
     }
 }

@@ -15,6 +15,8 @@ namespace ProjectOrigin.Persistence
     public static class SaveService
     {
         private const string Key = "project_origin_save";
+        private const string RecoveryKey = "project_origin_save_recovery";
+        private const int CurrentSchemaVersion = 1;
         private static OriginSaveData _cached;
         private static bool _writesDisabled;
         public static bool IsReadOnly
@@ -35,6 +37,14 @@ namespace ProjectOrigin.Persistence
             }
         }
 
+#if UNITY_EDITOR
+        internal static void ClearCacheForTests()
+        {
+            _cached = null;
+            _writesDisabled = false;
+        }
+#endif
+
         public static void Load()
         {
             var json = PlayerPrefs.GetString(Key, string.Empty);
@@ -42,7 +52,7 @@ namespace ProjectOrigin.Persistence
             try
             {
                 _cached = JsonUtility.FromJson<OriginSaveData>(json) ?? new OriginSaveData();
-                if (_cached.schemaVersion > 1)
+                if (_cached.schemaVersion > CurrentSchemaVersion)
                 {
                     _writesDisabled = true;
                     Debug.LogError("Save schema is newer than this game build. Profile is read-only to prevent data loss.");
@@ -55,8 +65,11 @@ namespace ProjectOrigin.Persistence
             catch (Exception exception)
             {
                 // Keep a copy of malformed data before any later save replaces the active key.
-                PlayerPrefs.SetString(Key + "_recovery", json);
-                PlayerPrefs.Save();
+                if (!PlayerPrefs.HasKey(RecoveryKey))
+                {
+                    PlayerPrefs.SetString(RecoveryKey, json);
+                    PlayerPrefs.Save();
+                }
                 Debug.LogWarning("Save data could not be read; a recovery copy was retained. " + exception.Message);
                 _writesDisabled = false;
                 _cached = new OriginSaveData();
@@ -82,9 +95,9 @@ namespace ProjectOrigin.Persistence
 
         private static void Migrate(OriginSaveData data)
         {
-            if (data.schemaVersion > 1) throw new InvalidOperationException("Save schema is newer than this game build.");
+            if (data.schemaVersion > CurrentSchemaVersion) throw new InvalidOperationException("Save schema is newer than this game build.");
             if (data.discoveries == null) data.discoveries = new List<string>();
-            data.schemaVersion = 1;
+            data.schemaVersion = CurrentSchemaVersion;
         }
     }
 }

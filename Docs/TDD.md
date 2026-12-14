@@ -61,12 +61,14 @@ Rules: systems communicate through narrow interfaces/events; content definitions
 ## 4. Implemented foundation
 
 - `WorldBootstrap`: before-first-scene startup builds one small greybox, daylight, player, camera, two markers, HUD, and performance HUD. `Application.targetFrameRate` starts at 30. Runtime-created material/geometry are temporary and should become authored assets/prefabs.
-- `PlayerInputReader`: keyboard/mouse and multi-touch input snapshot, left drag stick, right drag look, jump/use/run zones. Sensitivity currently a code constant; settings binding is pending.
+- `PlayerInputReader`: keyboard/mouse and per-finger touch roles for left drag movement, right drag look, held run, jump, and use. Touch deltas are normalized by viewport dimensions and independent across fingers; safe-area/remapping validation is still pending.
 - `ThirdPersonMotor`: CharacterController planar movement, camera-relative direction, smooth heading, sprint, jump and gravity.
-- `ThirdPersonCamera`: orbit, pitch clamp, smoothing, sphere-cast collision.
+- `ThirdPersonCamera`: orbit and pitch clamp; public `SensitivityDegreesPerScreen` / `SetSensitivity` API with PlayerPrefs persistence; non-allocating sphere casts ignore the player hierarchy and constrain both desired and damped camera positions.
 - `IInteractable` + `InteractionScanner`: forward raycast and prompt/action contract.
 - `ResonanceMarker`: records a stable discovery id and simple feedback.
-- `SaveService`: JSON in PlayerPrefs with schema version 1, explicit migration seam, read-only refusal for newer schemas, and a recovery copy on parse/migration failure; not cloud synced or encrypted. Add atomic write/backup retention and migration tests before release.
+- `SaveService`: JSON in PlayerPrefs with schema version 1, explicit migration seam, read-only refusal for newer schemas, and first-recovery-copy retention on parse/migration failure; not cloud synced or encrypted. Atomic writes and migration tests remain needed before release.
+- `WorldBootstrap`: runtime objects share cached materials by color, are parented below the persistent runtime root, and owned materials are released when the root is destroyed.
+- Editor test source covers fresh profile, discovery/duplicate handling, JSON round-trip, malformed recovery, future-schema preservation, and camera pitch sign/clamps. It has not been executed without Unity.
 - `OriginHUD` / `PerformanceMonitor`: temporary immediate-mode HUD, half-second FPS sampling and device RAM reporting; diagnostic only, no profiler substitute.
 
 ## 5. World streaming strategy
