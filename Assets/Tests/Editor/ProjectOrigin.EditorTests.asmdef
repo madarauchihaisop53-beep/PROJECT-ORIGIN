@@ -1,0 +1,8 @@
+{
+  "name": "ProjectOrigin.EditorTests",
+  "rootNamespace": "ProjectOrigin.Tests",
+  "references": ["ProjectOrigin"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

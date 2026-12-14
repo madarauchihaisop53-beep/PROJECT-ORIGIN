@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 26
+  productGUID: dc1fb5a012a341eba17bcd987f1c4b3c
+  AndroidBundleVersionCode: 1
+  AndroidMinSdkVersion: 24
+  AndroidTargetSdkVersion: 35
+  companyName: Origin Studio
+  productName: PROJECT ORIGIN
+  defaultScreenOrientation: 3
+  scriptingBackend: 1
+  AndroidTargetArchitectures: 2
+  activeInputHandler: 2
+  applicationIdentifier:
+    Android: com.originstudio.projectorigin
